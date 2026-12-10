@@ -248,12 +248,12 @@
     };
     layout(); addEventListener("resize", layout);
     const front = () => ((Math.round(-rot / step) % N) + N) % N;
-    let lastFront = -1, tPrev = performance.now();
+    let lastFront = -1, tPrev = performance.now(), idle = 0;
     const tick = t => {
       const dt = Math.min(.05, (t - tPrev) / 1000); tPrev = t;
       if (visible) {
-        if (!drag && !hover && !reduce) target -= 12 * dt;
-        rot = drag ? target : lerp(rot, target, 0.1);
+        if (!drag && !hover && !reduce) { idle += dt; if (idle > 2.4) { idle = 0; target = Math.round(target / step) * step - step; } } else idle = 0;
+        rot = drag ? target : lerp(rot, target, 1 - Math.pow(.0009, dt));
         const lift = R * Math.sin(Math.abs(TILT) * Math.PI / 180);
         ring.style.transform = `translateY(${(-lift).toFixed(1)}px) translateZ(${-R}px) rotateX(${TILT}deg) rotateY(${rot}deg)`;
         cards.forEach((c, i) => {
@@ -285,7 +285,7 @@
       } else { target += vel * 8; target = Math.round(target / step) * step; }
     };
     cyl.addEventListener("pointerup", end); cyl.addEventListener("pointercancel", end);
-    const go = d => { target = Math.round(target / step) * step + d * step; };
+    const go = d => { idle = 0; target = Math.round(target / step) * step + d * step; };
     $('#cylPrev').addEventListener('click', () => go(1));
     $('#cylNext').addEventListener('click', () => go(-1));
     cyl.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); if (e.key === 'Enter') openLB(front()); });
