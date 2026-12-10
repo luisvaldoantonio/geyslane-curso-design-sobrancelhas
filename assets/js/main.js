@@ -45,7 +45,7 @@
     if (!el) return;
     e.preventDefault();
     closeMenu();
-    const y = el.getBoundingClientRect().top + scrollY - 96;
+    const y = el.getBoundingClientRect().top + scrollY - 40;
     if (lenis) lenis.scrollTo(y, { duration: 1.4 }); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
   });
 
@@ -53,7 +53,7 @@
   const header = $('#header'), bar = $('.progress span');
   const onScroll = () => {
     const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-    header.classList.toggle('is-scrolled', y > 40);
+    header?.classList.toggle('is-scrolled', y > 40);
     if (bar) bar.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
   };
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
