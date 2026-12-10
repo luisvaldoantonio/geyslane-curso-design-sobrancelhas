@@ -240,47 +240,51 @@
       f.innerHTML = `<img src="${r.sm}" data-full="${r.src}" alt="Resultado de design de sobrancelhas ${i + 1} — ${r.cap}" loading="lazy" draggable="false">`;
       ring.appendChild(f); return f;
     });
+    const TILT = -6, DEPTH = .55, PARA = .3;
     let R = 0, rot = 0, target = 0, drag = false, lastX = 0, vel = 0, moved = 0, visible = false, hover = false;
     const layout = () => {
-      const w = ring.offsetWidth; R = Math.round((w + 22) / (2 * Math.tan(Math.PI / N)));
+      const w = ring.offsetWidth, gap = Math.max(12, w * .11); R = Math.round((w + gap) / (2 * Math.tan(Math.PI / N)));
       cards.forEach((c, i) => { c.style.transform = `rotateY(${i * step}deg) translateZ(${R}px)`; });
     };
-    layout(); addEventListener('resize', layout);
+    layout(); addEventListener("resize", layout);
     const front = () => ((Math.round(-rot / step) % N) + N) % N;
-    let lastFront = -1;
-    const tick = () => {
+    let lastFront = -1, tPrev = performance.now();
+    const tick = t => {
+      const dt = Math.min(.05, (t - tPrev) / 1000); tPrev = t;
       if (visible) {
-        if (!drag && !hover && !reduce) target -= 0.035;
-        rot = drag ? target : lerp(rot, target, 0.08);
-        ring.style.transform = `translateZ(${-R}px) rotateY(${rot}deg)`;
+        if (!drag && !hover && !reduce) target -= 12 * dt;
+        rot = drag ? target : lerp(rot, target, 0.1);
+        const lift = R * Math.sin(Math.abs(TILT) * Math.PI / 180);
+        ring.style.transform = `translateY(${(-lift).toFixed(1)}px) translateZ(${-R}px) rotateX(${TILT}deg) rotateY(${rot}deg)`;
         cards.forEach((c, i) => {
-          let d = ((i * step + rot) % 360 + 360) % 360; if (d > 180) d = 360 - d;
-          const k = clamp(d / 100, 0, 1);
-          c.style.filter = `brightness(${(1 - k * .55).toFixed(3)})`;
-          c.style.opacity = (1 - k * .5).toFixed(3);
+          const rel = ((i * step + rot) % 360 + 360) % 360, rad = rel * Math.PI / 180, f = (Math.cos(rad) + 1) / 2;
+          c.style.filter = `brightness(${(1 - DEPTH * (1 - f)).toFixed(3)})`;
+          c.style.opacity = (.25 + .75 * f).toFixed(3);
+          c.style.zIndex = Math.round(f * 100);
+          c.style.setProperty("--px", (-Math.sin(rad) * PARA * 20).toFixed(2) + "%");
         });
-        const f = front();
-        if (f !== lastFront) { lastFront = f; $('#cylCap').textContent = results[f].cap; }
+        const fr = front();
+        if (fr !== lastFront) { lastFront = fr; cards.forEach((c, i) => c.classList.toggle("is-front", i === fr)); $("#cylCap").textContent = results[fr].cap; }
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    new IntersectionObserver(e => { visible = e[0].isIntersecting; }, { rootMargin: '100px' }).observe(cyl);
-    cyl.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hover = true; });
-    cyl.addEventListener('pointerleave', () => { hover = false; });
-    cyl.addEventListener('pointerdown', e => { drag = true; moved = 0; vel = 0; lastX = e.clientX; target = rot; cyl.classList.add('is-drag'); cyl.setPointerCapture(e.pointerId); });
-    cyl.addEventListener('pointermove', e => {
+    new IntersectionObserver(e => { visible = e[0].isIntersecting; }, { rootMargin: "100px" }).observe(cyl);
+    cyl.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hover = true; });
+    cyl.addEventListener("pointerleave", () => { hover = false; });
+    cyl.addEventListener("pointerdown", e => { drag = true; moved = 0; vel = 0; lastX = e.clientX; target = rot; cyl.classList.add("is-drag"); cyl.setPointerCapture(e.pointerId); });
+    cyl.addEventListener("pointermove", e => {
       if (!drag) return; const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx);
-      vel = dx * .16; target += vel;
+      vel = dx * (step / ring.offsetWidth) * 1.1; target += vel;
     });
     const end = e => {
-      if (!drag) return; drag = false; cyl.classList.remove('is-drag');
+      if (!drag) return; drag = false; cyl.classList.remove("is-drag");
       if (moved < 6) {
-        const el = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList?.contains('cyl__card'));
-        if (el) openLB(cards.indexOf(el));
-      } else { target += vel * 10; target = Math.round(target / step) * step; }
+        const el = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList?.contains("cyl__card"));
+        if (el) { const i = cards.indexOf(el); if (i === front()) openLB(i); else { const a = -i * step; target = a + Math.round((rot - a) / 360) * 360; } }
+      } else { target += vel * 8; target = Math.round(target / step) * step; }
     };
-    cyl.addEventListener('pointerup', end); cyl.addEventListener('pointercancel', end);
+    cyl.addEventListener("pointerup", end); cyl.addEventListener("pointercancel", end);
     const go = d => { target = Math.round(target / step) * step + d * step; };
     $('#cylPrev').addEventListener('click', () => go(1));
     $('#cylNext').addEventListener('click', () => go(-1));
@@ -377,7 +381,7 @@
     gsap.registerPlugin(ScrollTrigger);
     if (reduce) return;
     // mapeamento nasce com o scroll
-    if (mapcard) ScrollTrigger.create({ trigger: mapcard, start: 'top 80%', end: 'bottom 35%', scrub: true, onUpdate: s => window.__updateMap(s.progress) });
+    if (mapcard) ScrollTrigger.create({ trigger: mapcard, start: () => innerWidth < 768 ? 'top 95%' : 'top 85%', end: () => innerWidth < 768 ? 'center 62%' : 'center 50%', invalidateOnRefresh: true, scrub: true, onUpdate: s => window.__updateMap(s.progress) });
     // palavras gigantes
     $$('.folder__ghost').forEach(g => gsap.fromTo(g, { yPercent: 28, opacity: .2 }, { yPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: g.parentElement, start: 'top 95%', end: 'top 35%', scrub: true } }));
     gsap.fromTo('.final__word', { xPercent: -42 }, { xPercent: -58, ease: 'none', scrollTrigger: { trigger: '.final', start: 'top bottom', end: 'bottom top', scrub: true } });
